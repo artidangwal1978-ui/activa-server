@@ -166,6 +166,10 @@ function handleCommand(raw) {
   if (/^(hi|hello|hey|hi activa)$/.test(text)) {
     return "Hello! I am Activa. How can I help you?";
   }
+  if (text.includes("my name is")) {
+  const name = raw.split(/my name is/i)[1].trim();
+  return "Nice to meet you, " + name + "! I'm Activa, your personal assistant.";
+  }
 
   if (text.includes("your name")) {
     return "My name is Activa, your personal voice assistant.";
