@@ -107,11 +107,10 @@ button {
 </main>
 
 <script>
+
 const chat = document.getElementById("chat");
 const input = document.getElementById("prompt");
 const statusText = document.getElementById("status");
-
-let messages = [];
 
 function addMessage(text, type) {
   const div = document.createElement("div");
@@ -121,42 +120,125 @@ function addMessage(text, type) {
   chat.scrollTop = chat.scrollHeight;
 }
 
-async function sendMessage() {
+function speak(text) {
+  speechSynthesis.cancel();
+  const speech = new SpeechSynthesisUtterance(text);
+  speech.lang = "en-IN";
+  speechSynthesis.speak(speech);
+}
+
+function answer(text) {
+  addMessage(text, "bot");
+  speak(text);
+  statusText.textContent = "Activa is ready";
+}
+
+function calculate(text) {
+  const match = text.match(
+    /(?:calculate|what is|solve)\s+(-?\d+(?:\.\d+)?)\s*([\+\-*\/])\s*(-?\d+(?:\.\d+)?)/
+  );
+
+  if (!match) return null;
+
+  const a = Number(match[1]);
+  const op = match[2];
+  const b = Number(match[3]);
+
+  if (op === "/" && b === 0) {
+    return "You cannot divide by zero.";
+  }
+
+  let result;
+
+  switch (op) {
+    case "+": result = a + b; break;
+    case "-": result = a - b; break;
+    case "*": result = a * b; break;
+    case "/": result = a / b; break;
+  }
+
+  return "The answer is " + result;
+}
+
+function handleCommand(raw) {
+  const text = raw.toLowerCase().trim();
+
+  if (/^(hi|hello|hey|hi activa)$/.test(text)) {
+    return "Hello! I am Activa. How can I help you?";
+  }
+
+  if (text.includes("your name")) {
+    return "My name is Activa, your personal voice assistant.";
+  }
+
+  if (text.includes("time")) {
+    return "The current time is " +
+      new Date().toLocaleTimeString("en-IN");
+  }
+
+  if (text.includes("date") || text.includes("today")) {
+    return "Today's date is " +
+      new Date().toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      });
+  }
+
+  if (text.includes("calculate") ||
+      text.startsWith("what is ") ||
+      text.startsWith("solve ")) {
+    const result = calculate(text);
+    if (result) return result;
+  }
+
+  if (text.includes("open google")) {
+    window.location.href = "https://www.google.com";
+    return "Opening Google.";
+  }
+
+  if (text.includes("open youtube")) {
+    window.location.href = "https://www.youtube.com";
+    return "Opening YouTube.";
+  }
+
+  if (text.startsWith("search ")) {
+    const query = raw.slice(7).trim();
+    window.location.href =
+      "https://www.google.com/search?q=" +
+      encodeURIComponent(query);
+    return "Searching Google for " + query;
+  }
+
+  if (text.startsWith("play ")) {
+    const query = raw.slice(5).trim();
+    window.location.href =
+      "https://www.youtube.com/results?search_query=" +
+      encodeURIComponent(query);
+    return "Searching YouTube for " + query;
+  }
+
+  if (text.includes("help") || text.includes("what can you do")) {
+    return "I can tell you the time and date, calculate simple sums, open Google and YouTube, and search the web.";
+  }
+
+  if (text.includes("thank you") || text.includes("thanks")) {
+    return "You're welcome! I'm ready to help.";
+  }
+
+  return "I don't know that command yet. Try saying help to hear what I can do.";
+}
+
+function sendMessage() {
   const text = input.value.trim();
   if (!text) return;
 
   input.value = "";
   addMessage(text, "user");
-  messages.push({ role: "user", content: text });
-
   statusText.textContent = "Activa is thinking...";
 
-  try {
-    const response = await fetch("/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages: messages.slice(-12) })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.error || "AI service unavailable");
-    }
-
-    const reply = data.reply || "I couldn't generate an answer.";
-    messages.push({ role: "assistant", content: reply });
-    addMessage(reply, "bot");
-
-    const speech = new SpeechSynthesisUtterance(reply);
-    speechSynthesis.speak(speech);
-
-    statusText.textContent = "Activa is ready";
-  } catch (error) {
-    addMessage("Sorry, I couldn't connect. Please try again.", "bot");
-    statusText.textContent = "Connection error";
-    messages.pop();
-  }
+  const reply = handleCommand(text);
+  answer(reply);
 }
 
 function listen() {
@@ -165,14 +247,14 @@ function listen() {
     window.webkitSpeechRecognition;
 
   if (!Recognition) {
-    statusText.textContent =
-      "Voice recognition is not supported in this browser.";
+    answer("Voice recognition is not supported in this browser. Please try Chrome.");
     return;
   }
 
   const recognition = new Recognition();
   recognition.lang = "en-IN";
   recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
 
   statusText.textContent = "Listening...";
 
@@ -182,7 +264,7 @@ function listen() {
   };
 
   recognition.onerror = () => {
-    statusText.textContent = "Couldn't hear you. Try again.";
+    statusText.textContent = "Please try speaking again.";
   };
 
   recognition.onend = () => {
@@ -197,6 +279,7 @@ function listen() {
 input.addEventListener("keydown", (event) => {
   if (event.key === "Enter") sendMessage();
 });
+  
 </script>
 </body>
 </html>
