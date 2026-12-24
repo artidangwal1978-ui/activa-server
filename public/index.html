@@ -135,8 +135,8 @@ function answer(text) {
 
 function calculate(text) {
   const match = text.match(
-    /(?:calculate|what is|solve)\s+(-?\d+(?:\.\d+)?)\s*([\+\-*\/])\s*(-?\d+(?:\.\d+)?)/
-  );
+  /(-?\d+(?:\.\d+)?)\s*([+\-*\/])\s*(-?\d+(?:\.\d+)?)/
+);
 
   if (!match) return null;
 
@@ -189,9 +189,10 @@ function handleCommand(raw) {
       });
   }
 
-  if (text.includes("calculate") ||
-      text.startsWith("what is ") ||
-      text.startsWith("solve ")) {
+  if (/[0-9].*[+\-*\/].*[0-9]/.test(text) ||
+    text.includes("calculate") ||
+    text.startsWith("what is ") ||
+    text.startsWith("solve ")) {
     const result = calculate(text);
     if (result) return result;
   }
